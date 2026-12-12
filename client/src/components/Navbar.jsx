@@ -17,6 +17,7 @@ import { logout } from "../redux/AuthSlice";
 import { useMutation } from "@/hooks/useMutation";
 import toast from "react-hot-toast";
 import { persistor } from "../store";
+import logo from "../../public/E-Learning Gradient Logo.svg";
 
 const Navbar = () => {
   const { mutate } = useMutation();
@@ -86,7 +87,7 @@ const Navbar = () => {
           className="flex items-center gap-2 font-bold text-xl shrink-0"
           onClick={() => navigate("/")}
         >
-          <Icons.School size={26} className="text-primary" />
+          <img src={logo} alt="E-Learning Logo" className="h-8 w-8" />
           <span className="hidden sm:inline">E-Learning</span>
         </button>
 

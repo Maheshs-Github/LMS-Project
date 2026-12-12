@@ -36,6 +36,12 @@ jobs:
       - name: Build frontend
         working-directory: client
         run: npm run build
+        env:
+    VITE_BACKEND_URL: /api/v1/
+    VITE_GOOGLE_CLIENT_ID: ${{ vars.VITE_GOOGLE_CLIENT_ID }}
+    VITE_RAZORPAY_KEY_ID: ${{ vars.VITE_RAZORPAY_KEY_ID }}
+    VITE_BASE_BACKEND_SOCKET_URL: ${{ vars.VITE_BASE_BACKEND_SOCKET_URL }}
+
 
       - name: Configure AWS credentials
         uses: aws-actions/configure-aws-credentials@v4

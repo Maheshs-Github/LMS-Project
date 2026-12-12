@@ -19,6 +19,7 @@ import { useNavigate } from "react-router-dom";
 import { setUser } from "../redux/AuthSlice";
 import Seo from "@/components/Seo";
 import GoogleLoginButton from "@/components/auth/GoogleLoginButton";
+import { Link } from "react-router-dom";
 
 export function Login() {
   const user = useSelector((state) => state.auth.user);
@@ -56,10 +57,7 @@ export function Login() {
   };
   return (
     <Card className="w-full">
-      <Seo
-  title="Login"
-  noindex
-/>
+      <Seo title="Login" noindex />
       <CardHeader>
         <CardTitle>Login to your account</CardTitle>
         <CardDescription>
@@ -105,18 +103,19 @@ export function Login() {
             </div>
           </div>
         </form>
+        <Link className="text-blue-400 text-end flex justify-end w-full mt-1 hover:underline" to="/forgot-password">Forgot Password?</Link>
       </CardContent>
       <CardFooter className="flex-col gap-2">
         <Button type="submit" className="w-full" onClick={handleLogin}>
           Login
         </Button>
-<div className="w-full flex items-center gap-3 my-3">
-  <div className="flex-1 border-t" />
-  <span className="text-sm text-muted-foreground">OR</span>
-  <div className="flex-1 border-t" />
-</div>
+        <div className="w-full flex items-center gap-3 my-3">
+          <div className="flex-1 border-t" />
+          <span className="text-sm text-muted-foreground">OR</span>
+          <div className="flex-1 border-t" />
+        </div>
 
-<GoogleLoginButton />
+        <GoogleLoginButton />
       </CardFooter>
     </Card>
   );

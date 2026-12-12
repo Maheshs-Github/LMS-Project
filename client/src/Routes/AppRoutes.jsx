@@ -8,10 +8,13 @@ import AdminLayout from "@/Latyout/AdminLayout";
 
 import ProtectedRoute from "./ProtectedRoute";
 import AuthRoute from "./AuthRoute";
+import { ForgotPassword } from "@/pages/ForgotPassword";
 
 const Home = lazy(() => import("@/pages/Home"));
 const LoginSignUp = lazy(() => import("@/pages/LoginSignUp"));
-const InstructorDashboard = lazy(() => import("@/pages/instructor/InstructorDashboard"));
+const InstructorDashboard = lazy(
+  () => import("@/pages/instructor/InstructorDashboard"),
+);
 const StudentDashBoard = lazy(() => import("@/pages/student/StudentDashBoard"));
 const Profile = lazy(() => import("@/components/student/Profile"));
 const AddCourse = lazy(() => import("@/pages/admin/course/AddCourse"));
@@ -21,11 +24,15 @@ const NewCourse = lazy(() => import("@/pages/instructor/NewCourse"));
 const CourseDetails = lazy(() => import("@/pages/course/CourseDetails"));
 const BrowseCourses = lazy(() => import("@/pages/course/BrowseCourses"));
 const MyLearning = lazy(() => import("@/components/student/MyLearning"));
-const LearningPlayer = lazy(() => import("@/components/student/LearningPlayer"));
+const LearningPlayer = lazy(
+  () => import("@/components/student/LearningPlayer"),
+);
 const NotFound = lazy(() => import("@/components/common/NotFound"));
 const UserDetails = lazy(() => import("@/components/admin/UserDetails"));
 const CourseManagement = lazy(() => import("@/pages/admin/CourseManagement"));
-const AdminCourseDetails = lazy(() => import("@/components/admin/AdminCourseDetails"));
+const AdminCourseDetails = lazy(
+  () => import("@/components/admin/AdminCourseDetails"),
+);
 const Notifications = lazy(() => import("@/components/common/Notifications"));
 const CourseChat = lazy(() => import("@/pages/course/CourseChat"));
 const UserManagement = lazy(() => import("@/pages/admin/UserManagement"));
@@ -50,6 +57,7 @@ const AppRoutes = () => {
           <Route path="/courses" element={<BrowseCourses />} />
           <Route element={<AuthRoute />}>
             <Route path="/auth" element={<LoginSignUp />} />
+            <Route path="/forgot-password" element={<ForgotPassword />} />
           </Route>
         </Route>
 
@@ -80,7 +88,10 @@ const AppRoutes = () => {
           <Route path="/admin" element={<AdminLayout />}>
             <Route path="dashboard" element={<AdminDashboard />} />
             <Route path="user-management" element={<UserManagement />} />
-            <Route path="user-management/user-details" element={<UserDetails />} />
+            <Route
+              path="user-management/user-details"
+              element={<UserDetails />}
+            />
             <Route path="course-management" element={<CourseManagement />} />
             <Route
               path="course-management/course-details"

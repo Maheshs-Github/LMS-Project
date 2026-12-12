@@ -24,6 +24,7 @@ const app=express();
 const allowedOrigins = [
   "https://e-learn-flow.netlify.app",
   "https://lms-mahesh.duckdns.org",
+  "http://localhost:5173"
 ];
 
 app.get('/', (req, res) => {

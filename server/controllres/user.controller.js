@@ -12,6 +12,9 @@ import { asyncHandler } from "../utils/asyncHandler.js";
 import { ApiError } from "../utils/ApiError.js";
 import { ApiResponse } from "../utils/ApiResponse.js";
 import {OAuth2Client} from "google-auth-library"
+import { PasswordReset } from "../models/passwordReset.model.js";
+import { compareHash, generateOTP, generateResetToken, hashOTP, hashResetToken } from "../utils/passwordReset.js";
+import { sendEmail } from "../services/mail.service.js";
 
 const issueTokens = async (user, res, familyId) => {
   const accessToken = await user.generateToken();
@@ -320,6 +323,194 @@ const enrolledCourses = asyncHandler(async (req, res) => {
 });
 
 
+const forgotPassword = asyncHandler(async (req, res) => {
+  const { email } = req.body;
+
+  if (!email) {
+    throw new ApiError(400, "Email is required");
+  }
+
+  const genericMessage =
+    "If an account exists with this email, an OTP has been sent.";
+
+  const user = await User.findOne({
+    email: email.trim().toLowerCase(),
+  });
+
+  // Avoid revealing whether an account exists.
+  if (!user || user.isBlocked) {
+    return res.status(200).json(
+      new ApiResponse(200, {}, genericMessage)
+    );
+  }
+
+  let resetRecord = await PasswordReset.findOne({
+    user: user._id,
+  });
+
+  // 60-second resend cooldown
+  if (
+    resetRecord &&
+    Date.now() - resetRecord.lastSentAt.getTime() < 60 * 1000
+  ) {
+    return res.status(200).json(
+      new ApiResponse(200, {}, genericMessage)
+    );
+  }
+
+  const otp = generateOTP();
+
+  const otpHashValue = hashOTP(otp);
+
+  const resetData = {
+    otpHash: otpHashValue,
+    expiresAt: new Date(Date.now() + 5 * 60 * 1000),
+    attempts: 0,
+    lastSentAt: new Date(),
+    verifiedAt: null,
+    resetTokenHash: null,
+  };
+
+  if (resetRecord) {
+    Object.assign(resetRecord, resetData);
+    await resetRecord.save();
+  } else {
+    resetRecord = await PasswordReset.create({
+      user: user._id,
+      ...resetData,
+    });
+  }
+
+  await sendEmail({
+    to: user.email,
+    subject: "E-Learning - Password Reset OTP",
+    html: `
+      <h2>Password Reset Request</h2>
+      <p>Your OTP is:</p>
+      <h1>${otp}</h1>
+      <p>This OTP expires in 5 minutes.</p>
+      <p>If you did not request this, please ignore this email.</p>
+    `,
+  });
+
+  return res.status(200).json(
+    new ApiResponse(200, {}, genericMessage)
+  );
+});
+
+const verifyResetOTP = asyncHandler(async (req, res) => {
+  const { email, otp } = req.body;
+
+  if (!email || !otp || !/^\d{6}$/.test(otp)) {
+    throw new ApiError(400, "Valid email and 6-digit OTP are required");
+  }
+
+  const user = await User.findOne({
+    email: email.trim().toLowerCase(),
+  });
+
+  if (!user || user.isBlocked) {
+    throw new ApiError(400, "Invalid or expired OTP");
+  }
+
+  const resetRecord = await PasswordReset.findOne({
+    user: user._id,
+  });
+
+  if (
+    !resetRecord ||
+    resetRecord.expiresAt <= new Date() ||
+    resetRecord.verifiedAt ||
+    resetRecord.attempts >= 5
+  ) {
+    throw new ApiError(400, "Invalid or expired OTP");
+  }
+
+  const isValid = compareHash(
+    hashOTP(otp),
+    resetRecord.otpHash
+  );
+
+  if (!isValid) {
+    resetRecord.attempts += 1;
+    await resetRecord.save();
+
+    throw new ApiError(400, "Invalid or expired OTP");
+  }
+
+  const resetToken = generateResetToken();
+
+  resetRecord.verifiedAt = new Date();
+  resetRecord.resetTokenHash = hashResetToken(resetToken);
+
+  await resetRecord.save();
+
+  return res.status(200).json(
+    new ApiResponse(
+      200,
+      { resetToken },
+      "OTP verified successfully"
+    )
+  );
+});
+
+
+
+const resetPassword = asyncHandler(async (req, res) => {
+  const { email, resetToken, newPassword } = req.body;
+
+  if (!email || !resetToken || !newPassword) {
+    throw new ApiError(400, "All fields are required");
+  }
+
+  if (newPassword.length < 8) {
+    throw new ApiError(400, "Password must be at least 8 characters");
+  }
+
+  const user = await User.findOne({
+    email: email.trim().toLowerCase(),
+  });
+
+  if (!user || user.isBlocked) {
+    throw new ApiError(400, "Invalid or expired reset request");
+  }
+
+  const resetRecord = await PasswordReset.findOne({
+    user: user._id,
+  });
+
+  if (
+    !resetRecord ||
+    !resetRecord.verifiedAt ||
+    !resetRecord.resetTokenHash ||
+    resetRecord.expiresAt <= new Date()
+  ) {
+    throw new ApiError(400, "Invalid or expired reset request");
+  }
+
+  const submittedHash = hashResetToken(resetToken);
+
+  if (!compareHash(submittedHash, resetRecord.resetTokenHash)) {
+    throw new ApiError(400, "Invalid or expired reset request");
+  }
+
+  user.password = newPassword;
+  await user.save();
+
+  // Revoke all existing refresh-token sessions
+  await RefreshToken.deleteMany({ user: user._id });
+
+  // Make the reset token single-use
+  await PasswordReset.deleteOne({ _id: resetRecord._id });
+
+  return res.status(200).json(
+    new ApiResponse(200, {}, "Password reset successfully")
+  );
+});
+
+
+
+
 export {
   registerUser,
   loginUser,
@@ -328,4 +519,7 @@ export {
   updateUser,
   enrolledCourses,
   googleAuth,
+  forgotPassword,
+  verifyResetOTP,
+  resetPassword,
 };

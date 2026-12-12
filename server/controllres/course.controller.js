@@ -233,7 +233,7 @@ const getAllCourses = asyncHandler(async (req, res) => {
         new ApiResponse(
           200,
           JSON.parse(cachedCourses),
-          "Courses has been fetched succcessfully from redis cache",
+          "Courses has been fetched succcessfully from redis cache with CI CD",
         ),
       );
   }
@@ -367,7 +367,7 @@ const getAllCourses = asyncHandler(async (req, res) => {
       new ApiResponse(
         200,
         responseData,
-        "Courses has been succcessfully from Mongodb",
+        "Courses has been succcessfully from Mongodb With CI CD",
       ),
     );
 });

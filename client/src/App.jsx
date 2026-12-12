@@ -25,6 +25,9 @@ const App = () => {
       persistor.purge();
     }
   }, [error, user, dispatch]);
+  useEffect(()=>{
+
+  },[])
 
   return (
     <div>

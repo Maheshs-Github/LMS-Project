@@ -19,6 +19,7 @@ import { useNavigate } from "react-router-dom";
 import { setUser } from "../redux/AuthSlice";
 import Icons from "@/utils/Icons";
 import Seo from "@/components/Seo";
+import GoogleLoginButton from "@/components/auth/GoogleLoginButton";
 
 export function SignUp() {
   const user = useSelector((state) => state.auth.user);
@@ -52,7 +53,7 @@ export function SignUp() {
         email: "",
         role: "",
       });
-      Navigate(`/${user?.role}/dashboard`);
+      Navigate(`/${res?.data?.User?.role}/dashboard`);
     } catch (error) {
       console.log("Error: ", error);
       toast.error(error.message || "Error while registring ");
@@ -164,9 +165,13 @@ export function SignUp() {
         <Button type="submit" className="w-full" onClick={handleSignUpSubmit}>
           Sign Up
         </Button>
-        {/* <Button variant="outline" className="w-full">
-          Login with Google
-        </Button> */}
+<div className="w-full flex items-center gap-3 my-3">
+  <div className="flex-1 border-t" />
+  <span className="text-sm text-muted-foreground">OR</span>
+  <div className="flex-1 border-t" />
+</div>
+
+<GoogleLoginButton />
       </CardFooter>
     </Card>
   );

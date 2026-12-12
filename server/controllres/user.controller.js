@@ -11,6 +11,7 @@ import {
 import { asyncHandler } from "../utils/asyncHandler.js";
 import { ApiError } from "../utils/ApiError.js";
 import { ApiResponse } from "../utils/ApiResponse.js";
+import {OAuth2Client} from "google-auth-library"
 
 const issueTokens = async (user, res, familyId) => {
   const accessToken = await user.generateToken();
@@ -73,6 +74,88 @@ const loginUser = asyncHandler(async (req, res) => {
     new ApiResponse(200, { User: safeUser(user) }, "Login successful")
   );
 });
+
+const googleClient = new OAuth2Client(process.env.GOOGLE_CLIENT_ID);
+
+const googleAuth = asyncHandler(async (req, res) => {
+  const { credential } = req.body;
+
+  if (!credential) {
+    throw new ApiError(400, "Google credential is required");
+  }
+
+  // 1. Verify Google ID token
+  const ticket = await googleClient.verifyIdToken({
+    idToken: credential,
+    audience: process.env.GOOGLE_CLIENT_ID,
+  });
+
+  const payload = ticket.getPayload();
+
+  if (!payload || !payload.sub || !payload.email) {
+    throw new ApiError(401, "Invalid Google account");
+  }
+
+  if (payload.email_verified !== true) {
+    throw new ApiError(401, "Google email is not verified");
+  }
+
+  const googleId = payload.sub;
+  const email = payload.email.toLowerCase();
+
+  // 2. Find user using Google ID first
+  let user = await User.findOne({ googleId });
+
+  // 3. If Google ID is not linked, check existing email
+  if (!user) {
+    user = await User.findOne({ email });
+
+    if (user) {
+      // Prevent linking a different Google account
+      if (user.googleId && user.googleId !== googleId) {
+        throw new ApiError(
+          409,
+          "This email is already linked to another Google account"
+        );
+      }
+
+      // Link Google to existing verified email account
+      user.googleId = googleId;
+
+      if (!user.photoUrl && payload.picture) {
+        user.photoUrl = payload.picture;
+      }
+
+      await user.save();
+    } else {
+      // 4. Create new student account
+      user = await User.create({
+        name: payload.name || email.split("@")[0],
+        email,
+        googleId,
+        photoUrl: payload.picture,
+        role: "student",
+      });
+    }
+  }
+
+  // 5. Check blocked account
+  if (user.isBlocked) {
+    throw new ApiError(403, "Account is blocked");
+  }
+
+  // 6. Reuse existing authentication system
+  await issueTokens(user, res);
+
+  return res.status(200).json(
+    new ApiResponse(
+      200,
+      { User: safeUser(user) },
+      "Google login successful"
+    )
+  );
+});
+
 
 const refreshSession = asyncHandler(async (req, res) => {
   const rawToken = req.cookies?.refreshToken;
@@ -243,5 +326,6 @@ export {
   loggedOut,
   refreshSession,
   updateUser,
-  enrolledCourses
+  enrolledCourses,
+  googleAuth,
 };

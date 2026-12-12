@@ -1,5 +1,5 @@
 import { Router } from "express";
-import { enrolledCourses, loggedOut, loginUser, refreshSession, registerUser, updateUser } from "../controllres/user.controller.js";
+import { enrolledCourses, googleAuth, loggedOut, loginUser, refreshSession, registerUser, updateUser } from "../controllres/user.controller.js";
 import { verifiedUser } from "../middlewares/auth.middlewares.js";
 import { me } from "../middlewares/me.middlewares.js";
 import { upload } from "../middlewares/multer.middlewares.js";
@@ -17,6 +17,7 @@ router.post("/refresh", productionRefreshRateLimiter, refreshSession);
 router.get("/me",verifiedUser,me);
 router.patch("/profile",verifiedUser, upload.single("photoUrl") ,validate(updateUserSchema),updateUser)
 router.get("/:userId/enrolledCourse",verifiedUser,enrolledCourses)
+router.post("/google", googleAuth);
 
 
 export default router;

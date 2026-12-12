@@ -72,4 +72,6 @@ see about it
   };
 
 
-Refresh Token Flow and understad it 
+SEO & Refresh Token Flow and understad it 
+
+Funality of having just user regisetr , user can ask for intersutor role 

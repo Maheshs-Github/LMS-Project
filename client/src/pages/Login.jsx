@@ -18,6 +18,7 @@ import { useDispatch, useSelector } from "react-redux";
 import { useNavigate } from "react-router-dom";
 import { setUser } from "../redux/AuthSlice";
 import Seo from "@/components/Seo";
+import GoogleLoginButton from "@/components/auth/GoogleLoginButton";
 
 export function Login() {
   const user = useSelector((state) => state.auth.user);
@@ -109,9 +110,13 @@ export function Login() {
         <Button type="submit" className="w-full" onClick={handleLogin}>
           Login
         </Button>
-        {/* <Button variant="outline" className="w-full">
-          Login with Google
-        </Button> */}
+<div className="w-full flex items-center gap-3 my-3">
+  <div className="flex-1 border-t" />
+  <span className="text-sm text-muted-foreground">OR</span>
+  <div className="flex-1 border-t" />
+</div>
+
+<GoogleLoginButton />
       </CardFooter>
     </Card>
   );

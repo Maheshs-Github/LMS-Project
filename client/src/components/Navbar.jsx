@@ -84,7 +84,7 @@ const Navbar = () => {
 
         {/* ── Brand ── */}
         <button
-          className="flex items-center gap-2 font-bold text-xl shrink-0"
+          className="flex items-center gap-2 font-bold text-xl shrink-0 cursor-pointer hover:opacity-90 transition-all duration-200"
           onClick={() => navigate("/")}
         >
           <img src={logo} alt="E-Learning Logo" className="h-8 w-8" />

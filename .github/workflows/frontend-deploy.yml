@@ -14,6 +14,10 @@ permissions:
   contents: read
   id-token: write
 
+concurrency:
+  group: frontend-production
+  cancel-in-progress: false
+
 jobs:
   build-and-deploy:
     runs-on: ubuntu-latest
@@ -32,6 +36,7 @@ jobs:
       - name: Install dependencies
         working-directory: client
         run: npm ci
+
       - name: Build frontend
         working-directory: client
         run: npm run build
@@ -41,23 +46,96 @@ jobs:
           VITE_RAZORPAY_KEY_ID: ${{ vars.VITE_RAZORPAY_KEY_ID }}
           VITE_BASE_BACKEND_SOCKET_URL: ${{ vars.VITE_BASE_BACKEND_SOCKET_URL }}
 
-
       - name: Configure AWS credentials
         uses: aws-actions/configure-aws-credentials@v4
         with:
           role-to-assume: ${{ vars.AWS_ROLE_ARN }}
           aws-region: ${{ vars.AWS_REGION }}
 
-      - name: Upload build to S3
+      - name: Upload versioned build to S3
         run: |
-          aws s3 sync client/dist/ s3://lms-frontend-deploy-mahesh/ --delete
+          aws s3 sync client/dist/ \
+            s3://lms-frontend-deploy-mahesh/${GITHUB_SHA}/ \
+            --delete
 
-      - name: Deploy to EC2 through SSM
+      - name: Deploy release to EC2 through SSM
+        env:
+          RELEASE_ID: ${{ github.sha }}
+        shell: bash
         run: |
+          DEPLOY_SCRIPT=$(cat <<'EOF'
+          set -euo pipefail
+
+          BASE="/home/ubuntu/lms-site"
+          RELEASE_ID="__RELEASE_ID__"
+          RELEASE_DIR="$BASE/releases/$RELEASE_ID"
+          S3_PATH="s3://lms-frontend-deploy-mahesh/$RELEASE_ID/"
+
+          echo "Preparing release: $RELEASE_ID"
+
+          mkdir -p "$BASE/releases"
+          rm -rf "$RELEASE_DIR"
+          mkdir -p "$RELEASE_DIR"
+
+          echo "Downloading build from S3..."
+          aws s3 sync "$S3_PATH" "$RELEASE_DIR/" --delete
+
+          echo "Verifying index.html..."
+          test -s "$RELEASE_DIR/index.html"
+
+          ASSETS=$(grep -oE 'assets/[^"]+' "$RELEASE_DIR/index.html" | sort -u)
+
+          if [ -z "$ASSETS" ]; then
+            echo "No frontend assets found."
+            exit 1
+          fi
+
+          while IFS= read -r asset; do
+            test -s "$RELEASE_DIR/$asset" || {
+              echo "Missing asset: $asset"
+              exit 1
+            }
+          done <<< "$ASSETS"
+
+          echo "All frontend assets verified."
+
+          chmod -R a+rX "$RELEASE_DIR"
+
+          PREVIOUS_RELEASE=$(readlink -f "$BASE/current" || true)
+
+          ln -s "$RELEASE_DIR" "$BASE/current-new"
+          mv -Tf "$BASE/current-new" "$BASE/current"
+
+          echo "Testing new deployment..."
+
+          if ! curl -fsSk \
+            --resolve lms-mahesh.duckdns.org:443:127.0.0.1 \
+            https://lms-mahesh.duckdns.org/ > /dev/null; then
+
+            echo "Health check failed. Rolling back..."
+
+            if [ -n "$PREVIOUS_RELEASE" ]; then
+              ln -s "$PREVIOUS_RELEASE" "$BASE/current-rollback"
+              mv -Tf "$BASE/current-rollback" "$BASE/current"
+            fi
+
+            exit 1
+          fi
+
+          echo "Frontend deployment successful."
+          echo "Active release: $(readlink -f "$BASE/current")"
+          EOF
+          )
+
+          DEPLOY_SCRIPT="${DEPLOY_SCRIPT//__RELEASE_ID__/$RELEASE_ID}"
+
+          PARAMETERS=$(jq -n --arg cmd "$DEPLOY_SCRIPT" \
+            '{commands: [$cmd]}')
+
           COMMAND_ID=$(aws ssm send-command \
             --document-name "AWS-RunShellScript" \
             --instance-ids "i-0f09ba16396d7a493" \
-            --parameters '{"commands":["mkdir -p /home/ubuntu/lms-frontend && aws s3 sync s3://lms-frontend-deploy-mahesh/ /home/ubuntu/lms-frontend/ --delete"]}' \
+            --parameters "$PARAMETERS" \
             --query "Command.CommandId" \
             --output text)
 
@@ -70,5 +148,5 @@ jobs:
           aws ssm get-command-invocation \
             --command-id "$COMMAND_ID" \
             --instance-id "i-0f09ba16396d7a493" \
-            --query "{Status:Status,Output:StandardOutputContent}" \
+            --query "{Status:Status,Output:StandardOutputContent,Error:StandardErrorContent}" \
             --output json

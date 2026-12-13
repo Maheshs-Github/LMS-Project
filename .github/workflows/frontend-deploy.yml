@@ -64,7 +64,7 @@ jobs:
         shell: bash
         run: |
           DEPLOY_SCRIPT=$(cat <<'EOF'
-          set -euo pipefail
+          set -eu
 
           BASE="/home/ubuntu/lms-site"
           RELEASE_ID="__RELEASE_ID__"
@@ -90,12 +90,12 @@ jobs:
             exit 1
           fi
 
-          while IFS= read -r asset; do
-            test -s "$RELEASE_DIR/$asset" || {
+          for asset in $ASSETS; do
+            if [ ! -s "$RELEASE_DIR/$asset" ]; then
               echo "Missing asset: $asset"
               exit 1
-            }
-          done <<< "$ASSETS"
+            fi
+          done
 
           echo "All frontend assets verified."
 
